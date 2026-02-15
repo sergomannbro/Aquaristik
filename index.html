@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Aquarium Dashboard</title>
+
+  <style>
+    :root{
+      --bg1:#dff3ff;
+      --bg2:#bfe7ff;
+      --ink:#0f2a3a;
+      --muted:#2c556a;
+      --card: rgba(255,255,255,.78);
+      --card2: rgba(255,255,255,.62);
+      --stroke: rgba(15,42,58,.14);
+      --accent:#2bb7ff;
+      --accent2:#7dd7ff;
+
+      --radius: 22px;
+      --shadow: 0 18px 40px rgba(10,40,60,.12);
+      --shadow2: 0 10px 22px rgba(10,40,60,.10);
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      color:var(--ink);
+      font-family:
+        "New York",
+        "New York Small",
+        "New Roman",
+        "Times New Roman",
+        "Georgia",
+        serif;
+      background:
+        radial-gradient(1200px 700px at 15% 10%, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 60%),
+        radial-gradient(900px 600px at 85% 20%, rgba(255,255,255,.45) 0%, rgba(255,255,255,0) 55%),
+        linear-gradient(160deg, var(--bg1), var(--bg2));
+      overflow-x:hidden;
+    }
+
+    /* Bubble background */
+    .bubbles{
+      position:fixed; inset:0;
+      pointer-events:none; z-index:-1; overflow:hidden;
+    }
+    .bubble{
+      position:absolute; bottom:-120px;
+      width: var(--size, 40px); height: var(--size, 40px);
+      left: var(--left, 50%);
+      border-radius:999px;
+      background:
+        radial-gradient(circle at 30% 30%, rgba(255,255,255,.75) 0%, rgba(255,255,255,.25) 35%, rgba(255,255,255,.05) 70%, rgba(255,255,255,0) 72%),
+        radial-gradient(circle at 70% 80%, rgba(255,255,255,.30) 0%, rgba(255,255,255,0) 55%),
+        linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,.08));
+      border: 1px solid rgba(255,255,255,.35);
+      box-shadow: 0 10px 30px rgba(35,130,170,.12);
+      opacity: var(--op, .55);
+      animation:
+        floatUp var(--dur, 16s) linear infinite,
+        drift var(--drift, 6s) ease-in-out infinite alternate;
+      transform: translate3d(0,0,0);
+    }
+    @keyframes floatUp{
+      0%{ transform: translateY(0) scale(1); }
+      100%{ transform: translateY(calc(-100vh - 240px)) scale(1.05); }
+    }
+    @keyframes drift{
+      0%{ margin-left: -10px; }
+      100%{ margin-left: 10px; }
+    }
+
+    .wrap{
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 26px 16px 48px;
+    }
+
+    header{
+      background: linear-gradient(180deg, rgba(255,255,255,.72), rgba(255,255,255,.52));
+      border:1px solid var(--stroke);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      padding: 16px 16px 14px;
+    }
+    .top{
+      display:flex; align-items:flex-start; justify-content:space-between;
+      gap:12px; flex-wrap:wrap;
+    }
+    .brand{
+      display:flex; align-items:center; gap:12px; min-width: 260px;
+    }
+    .logo{
+      width:46px;height:46px;border-radius:16px;
+      background:
+        radial-gradient(circle at 30% 30%, rgba(255,255,255,.9), rgba(255,255,255,.25)),
+        linear-gradient(135deg, rgba(43,183,255,.55), rgba(125,215,255,.25));
+      border:1px solid rgba(15,42,58,.12);
+      box-shadow: 0 12px 26px rgba(43,183,255,.18);
+      position:relative; overflow:hidden;
+    }
+    .logo::after{
+      content:""; position:absolute; inset:-20%;
+      background: radial-gradient(circle at 35% 35%, rgba(255,255,255,.85) 0 26%, rgba(255,255,255,0) 28%),
+                  radial-gradient(circle at 70% 70%, rgba(255,255,255,.55) 0 18%, rgba(255,255,255,0) 20%);
+      transform: rotate(12deg); opacity:.85;
+    }
+    h1{ margin:0; font-size: 20px; line-height:1.15; }
+    .subtitle{ margin:4px 0 0; color:var(--muted); font-size: 13.5px; line-height:1.35; }
+
+    .quicknav{
+      display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end;
+      margin-top: 2px;
+    }
+    .pill{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:10px 12px; border-radius:999px;
+      background: rgba(255,255,255,.62);
+      border:1px solid var(--stroke);
+      box-shadow: 0 10px 22px rgba(10,40,60,.08);
+      transition: transform .18s ease, background .18s ease;
+      font-size:14px; white-space:nowrap;
+      cursor:pointer;
+    }
+    .pill:hover{ transform: translateY(-1px); background: rgba(255,255,255,.78); }
+
+    /* Main dashboard cards */
+    .dashboard{
+      margin-top: 16px;
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    @media (max-width: 900px){
+      .dashboard{ grid-template-columns: 1fr; }
+    }
+    .tile{
+      background: linear-gradient(180deg, var(--card), var(--card2));
+      border:1px solid var(--stroke);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow2);
+      padding: 16px;
+      backdrop-filter: blur(10px);
+      cursor:pointer;
+      transition: transform .18s ease, box-shadow .18s ease;
+      position:relative;
+      overflow:hidden;
+    }
+    .tile:hover{
+      transform: translateY(-2px);
+      box-shadow: 0 22px 44px rgba(10,40,60,.14);
+    }
+    .tile::after{
+      content:"";
+      position:absolute;
+      inset:-30% -10%;
+      background:
+        radial-gradient(240px 160px at 20% 30%, rgba(255,255,255,.55), rgba(255,255,255,0) 70%),
+        radial-gradient(260px 180px at 80% 70%, rgba(125,215,255,.22), rgba(125,215,255,0) 70%);
+      transform: rotate(6deg);
+      pointer-events:none;
+    }
+    .tileHead{
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      position:relative; z-index:1;
+    }
+    .tileIcon{
+      width:40px;height:40px;border-radius:16px;
+      display:grid;place-items:center;
+      background: rgba(255,255,255,.65);
+      border:1px solid rgba(15,42,58,.12);
+      box-shadow: 0 10px 22px rgba(10,40,60,.08);
+      font-size: 18px;
+      flex: 0 0 auto;
+    }
+    .tileTitle{ margin:0; font-size: 18px; letter-spacing:.2px; }
+    .tileText{
+      margin:10px 0 0;
+      color:var(--muted);
+      font-size: 13.8px;
+      line-height:1.5;
+      position:relative; z-index:1;
+    }
+    .tileHint{
+      margin-top: 12px;
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      font-size: 12.5px;
+      color: rgba(15,42,58,.68);
+      background: rgba(255,255,255,.55);
+      border:1px solid rgba(15,42,58,.10);
+      border-radius: 999px;
+      padding: 6px 10px;
+      position:relative; z-index:1;
+    }
+
+    /* Sections */
+    .section{
+      margin-top: 16px;
+      background: linear-gradient(180deg, var(--card), var(--card2));
+      border:1px solid var(--stroke);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow2);
+      padding: 14px 14px 12px;
+      backdrop-filter: blur(10px);
+    }
+    .sectionTitle{
+      display:flex; align-items:center; justify-content:space-between;
+      gap:10px; margin: 0 0 10px;
+    }
+    .sectionTitle h2{ margin:0; font-size: 17.5px; }
+    .tag{
+      font-size: 12px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.60);
+      color: var(--muted);
+      white-space:nowrap;
+    }
+
+    details{
+      background: rgba(255,255,255,.60);
+      border:1px solid var(--stroke);
+      border-radius: 18px;
+      padding: 10px 12px;
+      box-shadow: 0 10px 22px rgba(10,40,60,.08);
+      margin-top: 10px;
+    }
+    summary{
+      cursor:pointer; list-style:none;
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      font-size: 14.5px; font-weight: 650;
+    }
+    summary::-webkit-details-marker{ display:none; }
+    .chev{
+      width: 26px; height: 26px;
+      border-radius: 10px;
+      border:1px solid rgba(15,42,58,.12);
+      display:grid; place-items:center;
+      background: rgba(255,255,255,.55);
+      transition: transform .2s ease;
+      flex: 0 0 auto;
+    }
+    details[open] .chev{ transform: rotate(180deg); }
+
+    /* Simple forms */
+    .row{
+      display:flex; gap:10px; flex-wrap:wrap; align-items:center;
+      margin-top: 10px;
+    }
+    input, select, button, textarea{
+      font-family: inherit;
+      font-size: 14px;
+    }
+    input, select, textarea{
+      border:1px solid rgba(15,42,58,.14);
+      background: rgba(255,255,255,.62);
+      border-radius: 14px;
+      padding: 10px 12px;
+      outline:none;
+    }
+    textarea{ width:100%; min-height: 90px; resize: vertical; }
+    button{
+      border:1px solid rgba(15,42,58,.14);
+      background: rgba(255,255,255,.70);
+      border-radius: 14px;
+      padding: 10px 12px;
+      cursor:pointer;
+      box-shadow: 0 10px 22px rgba(10,40,60,.08);
+      transition: transform .18s ease, background .18s ease;
+      white-space:nowrap;
+    }
+    button:hover{ transform: translateY(-1px); background: rgba(255,255,255,.82); }
+
+    .list{
+      margin-top: 10px;
+      display:grid;
+      gap:10px;
+    }
+    .item{
+      background: rgba(255,255,255,.58);
+      border:1px solid rgba(15,42,58,.10);
+      border-radius: 18px;
+      padding:10px 12px;
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      align-items:flex-start;
+    }
+    .item small{ color: var(--muted); display:block; margin-top:2px; }
+    .itemActions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+    .miniBtn{ padding:8px 10px; border-radius: 12px; font-size: 13px; }
+
+    .muted{ color: var(--muted); font-size: 13.5px; line-height:1.5; }
+
+    footer{
+      margin-top: 14px;
+      color: rgba(15,42,58,.65);
+      font-size: 12.5px;
+      line-height:1.35;
+      padding: 0 4px;
+    }
+
+    /* collapsed helper */
+    .hidden{ display:none !important; }
+  </style>
+</head>
+
+<body>
+  <div class="bubbles" aria-hidden="true">
+    <div class="bubble" style="--size:28px; --left:10%; --dur:14s; --drift:5.2s; --op:.45;"></div>
+    <div class="bubble" style="--size:46px; --left:18%; --dur:18s; --drift:6.8s; --op:.55;"></div>
+    <div class="bubble" style="--size:72px; --left:27%; --dur:22s; --drift:7.2s; --op:.40;"></div>
+    <div class="bubble" style="--size:34px; --left:33%; --dur:16s; --drift:5.6s; --op:.52;"></div>
+    <div class="bubble" style="--size:58px; --left:41%; --dur:20s; --drift:6.2s; --op:.46;"></div>
+    <div class="bubble" style="--size:24px; --left:48%; --dur:13s; --drift:4.8s; --op:.42;"></div>
+    <div class="bubble" style="--size:88px; --left:56%; --dur:26s; --drift:7.6s; --op:.36;"></div>
+    <div class="bubble" style="--size:38px; --left:62%; --dur:17s; --drift:5.4s; --op:.55;"></div>
+    <div class="bubble" style="--size:52px; --left:69%; --dur:19s; --drift:6.0s; --op:.48;"></div>
+    <div class="bubble" style="--size:30px; --left:74%; --dur:15s; --drift:5.0s; --op:.52;"></div>
+    <div class="bubble" style="--size:66px; --left:80%; --dur:23s; --drift:7.0s; --op:.40;"></div>
+    <div class="bubble" style="--size:42px; --left:86%; --dur:18s; --drift:6.6s; --op:.50;"></div>
+    <div class="bubble" style="--size:26px; --left:92%; --dur:14.5s; --drift:5.4s; --op:.44;"></div>
+    <div class="bubble" style="--size:96px; --left:95%; --dur:28s; --drift:8.2s; --op:.33;"></div>
+  </div>
+
+  <div class="wrap">
+    <header>
+      <div class="top">
+        <div class="brand">
+          <div class="logo" aria-hidden="true"></div>
+          <div>
+            <h1>Aquarium Dashboard</h1>
+            <p class="subtitle">Startseite = nur 3 Bereiche. Darunter liegen die Details (Inventur, Fischepedia, Projekte).</p>
+          </div>
+        </div>
+
+        <div class="quicknav">
+          <button class="pill" data-jump="#inventur">📦 Inventur</button>
+          <button class="pill" data-jump="#pedia">📚 Fischepedia</button>
+          <button class="pill" data-jump="#projekte">🗂 Projekte</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN HOME: only the 3 tiles -->
+    <section class="dashboard" aria-label="Hauptnavigation">
+      <div class="tile" data-open="#inventur">
+        <div class="tileHead">
+          <div class="tileIcon">📦</div>
+          <h2 class="tileTitle">Inventur</h2>
+        </div>
+        <p class="tileText">Was schwimmt aktuell in deinem Aquarium? Schnell hinzufügen, zählen, sortieren.</p>
+        <span class="tileHint">Öffnen →</span>
+      </div>
+
+      <div class="tile" data-open="#pedia">
+        <div class="tileHead">
+          <div class="tileIcon">📚</div>
+          <h2 class="tileTitle">Fischepedia</h2>
+        </div>
+        <p class="tileText">Steckbriefe & Pflegeinfos. Hier kommen Guppy, Neonsalmler, Garnelen usw. rein.</p>
+        <span class="tileHint">Öffnen →</span>
+      </div>
+
+      <div class="tile" data-open="#projekte">
+        <div class="tileHead">
+          <div class="tileIcon">🗂</div>
+          <h2 class="tileTitle">Projekte, Pläne, Aufgaben</h2>
+        </div>
+        <p class="tileText">Planung, To-Dos, Deadlines, Ideenlisten. Alles in einem Bereich.</p>
+        <span class="tileHint">Öffnen →</span>
+      </div>
+    </section>
+
+    <!-- SUBSECTIONS -->
+    <section class="section" id="inventur">
+      <div class="sectionTitle">
+        <h2>📦 Inventur</h2>
+        <span class="tag">aktueller Bestand</span>
+      </div>
+
+      <p class="muted">Trage ein, was bei dir schwimmt. (Optional: Anzahl, Notizen)</p>
+
+      <div class="row">
+        <select id="invType" aria-label="Tierart">
+          <option value="Guppy">Guppy</option>
+          <option value="Neonsalmler">Neonsalmler</option>
+          <option value="Garnele">Garnele</option>
+          <option value="Sonstiges">Sonstiges</option>
+        </select>
+
+        <input id="invName" placeholder="Variante / Name (optional)" aria-label="Name" />
+        <input id="invCount" type="number" min="1" value="1" aria-label="Anzahl" />
+        <button id="invAdd">Hinzufügen</button>
+        <button id="invClear" class="miniBtn" title="Alles löschen">Alles löschen</button>
+      </div>
+
+      <div class="list" id="invList" aria-label="Inventurliste"></div>
+
+      <details>
+        <summary>Inventur-Notizen <span class="chev">⌄</span></summary>
+        <textarea id="invNotes" placeholder="z. B. ‘2 Guppy-Männchen abgeben’, ‘Jungtiere gesichtet’, ‘neue Garnele trägt Eier’ ..."></textarea>
+        <div class="row">
+          <button id="invSaveNotes">Notizen speichern</button>
+          <span class="muted" id="invNotesStatus"></span>
+        </div>
+      </details>
+    </section>
+
+    <section class="section" id="pedia">
+      <div class="sectionTitle">
+        <h2>📚 Fischepedia</h2>
+        <span class="tag">Steckbriefe</span>
+      </div>
+
+      <p class="muted">Hier liegen die Infos. Du kannst die Steckbriefe später beliebig erweitern.</p>
+
+      <details open>
+        <summary>🐟 Guppys (Poecilia reticulata) <span class="chev">⌄</span></summary>
+        <p class="muted">
+          <strong>Charakter:</strong> aktiv, robust, anfängerfreundlich (vermehrt sich schnell).<br/>
+          <strong>Temperatur:</strong> ca. 24–26 °C (stabil).<br/>
+          <strong>Hinweis:</strong> viele Männchen → Stress; genug Pflanzen/Deckung hilft.
+        </p>
+      </details>
+
+      <details>
+        <summary>🐠 Neonsalmler (Paracheirodon innesi) <span class="chev">⌄</span></summary>
+        <p class="muted">
+          <strong>Charakter:</strong> Schwarmfisch, in größerer Gruppe entspannter.<br/>
+          <strong>Temperatur:</strong> ca. 22–25 °C.<br/>
+          <strong>Hinweis:</strong> mögen oft eher weiches bis mittelhartes Wasser, stabil eingefahrenes Becken.
+        </p>
+      </details>
+
+      <details>
+        <summary>🦐 Garnelen (z. B. Neocaridina) <span class="chev">⌄</span></summary>
+        <p class="muted">
+          <strong>Charakter:</strong> Algen-/Biofilm-Fresser, super „Putzteam“.<br/>
+          <strong>Temperatur:</strong> ca. 20–25 °C, keine starken Schwankungen.<br/>
+          <strong>No-Go:</strong> Kupfer (Medikamente!), plötzliche große Wasserwechsel.
+        </p>
+      </details>
+
+      <details>
+        <summary>➕ Eigene Einträge später <span class="chev">⌄</span></summary>
+        <p class="muted">Wenn du willst, baue ich dir hier eine „Steckbrief hinzufügen“-Funktion rein (mit Speichern im Browser).</p>
+      </details>
+    </section>
+
+    <section class="section" id="projekte">
+      <div class="sectionTitle">
+        <h2>🗂 Projekte, Pläne, Aufgaben</h2>
+        <span class="tag">To-Dos & Ideen</span>
+      </div>
+
+      <p class="muted">Kurze Aufgabenliste für dein Aquarium (Wartung, Einkauf, Umzug, neue Pflanzen, etc.).</p>
+
+      <div class="row">
+        <input id="taskText" placeholder="Neue Aufgabe (z. B. ‘Wasserwechsel 20%’)">
+        <input id="taskDue" type="date" aria-label="Fälligkeitsdatum">
+        <button id="taskAdd">Hinzufügen</button>
+        <button id="taskClear" class="miniBtn" title="Alles löschen">Alles löschen</button>
+      </div>
+
+      <div class="list" id="taskList" aria-label="Aufgabenliste"></div>
+
+      <details>
+        <summary>Projekt-Notizen <span class="chev">⌄</span></summary>
+        <textarea id="projNotes" placeholder="z. B. ‘Plan: neue Wurzeln + Moos’, ‘Filter-Upgrade recherchieren’, ‘Beckenlayout Skizze’ ..."></textarea>
+        <div class="row">
+          <button id="projSaveNotes">Notizen speichern</button>
+          <span class="muted" id="projNotesStatus"></span>
+        </div>
+      </details>
+    </section>
+
+    <footer>
+      Alles wird lokal in deinem Browser gespeichert (localStorage). Wenn du den Browser-Cache komplett löschst, sind die Daten weg.
+    </footer>
+  </div>
+
+  <script>
+    // Smooth jumps
+    document.querySelectorAll("[data-jump]").forEach(btn => {
+      btn.addEventListener("click", () => openSection(btn.getAttribute("data-jump")));
+    });
+    document.querySelectorAll("[data-open]").forEach(tile => {
+      tile.addEventListener("click", () => openSection(tile.getAttribute("data-open")));
+    });
+
+    function openSection(selector){
+      const el = document.querySelector(selector);
+      if(!el) return;
+
+      // Scroll into view
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+
+      // Optional: flash highlight
+      el.animate(
+        [{ transform:"translateY(0)" }, { transform:"translateY(-2px)" }, { transform:"translateY(0)"}],
+        { duration: 380, easing: "ease-out" }
+      );
+    }
+
+    // ---------- INVENTUR (localStorage) ----------
+    const INV_KEY = "aq_inv_items_v1";
+    const INV_NOTES_KEY = "aq_inv_notes_v1";
+
+    const invType = document.getElementById("invType");
+    const invName = document.getElementById("invName");
+    const invCount = document.getElementById("invCount");
+    const invAdd = document.getElementById("invAdd");
+    const invClear = document.getElementById("invClear");
+    const invList = document.getElementById("invList");
+
+    const invNotes = document.getElementById("invNotes");
+    const invSaveNotes = document.getElementById("invSaveNotes");
+    const invNotesStatus = document.getElementById("invNotesStatus");
+
+    let invItems = loadJSON(INV_KEY, []);
+    invNotes.value = localStorage.getItem(INV_NOTES_KEY) || "";
+
+    function renderInv(){
+      invList.innerHTML = "";
+      if(invItems.length === 0){
+        invList.innerHTML = `<div class="item"><div><strong>Noch leer</strong><small>Füge oben Einträge hinzu.</small></div></div>`;
+        return;
+      }
+
+      invItems.forEach((it, idx) => {
+        const title = `${it.type}${it.name ? " – " + it.name : ""}`;
+        const el = document.createElement("div");
+        el.className = "item";
+        el.innerHTML = `
+          <div>
+            <strong>${escapeHTML(title)}</strong>
+            <small>Anzahl: ${it.count}</small>
+          </div>
+          <div class="itemActions">
+            <button class="miniBtn" data-act="minus">−</button>
+            <button class="miniBtn" data-act="plus">+</button>
+            <button class="miniBtn" data-act="del">Löschen</button>
+          </div>
+        `;
+
+        el.querySelectorAll("button").forEach(b => {
+          b.addEventListener("click", () => {
+            const act = b.getAttribute("data-act");
+            if(act === "minus"){
+              it.count = Math.max(1, it.count - 1);
+            } else if(act === "plus"){
+              it.count = it.count + 1;
+            } else if(act === "del"){
+              invItems.splice(idx, 1);
+            }
+            saveJSON(INV_KEY, invItems);
+            renderInv();
+          });
+        });
+
+        invList.appendChild(el);
+      });
+    }
+
+    invAdd.addEventListener("click", () => {
+      const type = invType.value;
+      const name = invName.value.trim();
+      const count = Math.max(1, parseInt(invCount.value || "1", 10));
+
+      invItems.push({ type, name, count });
+      saveJSON(INV_KEY, invItems);
+
+      invName.value = "";
+      invCount.value = "1";
+      renderInv();
+    });
+
+    invClear.addEventListener("click", () => {
+      invItems = [];
+      saveJSON(INV_KEY, invItems);
+      renderInv();
+    });
+
+    invSaveNotes.addEventListener("click", () => {
+      localStorage.setItem(INV_NOTES_KEY, invNotes.value || "");
+      invNotesStatus.textContent = "Gespeichert ✓";
+      setTimeout(()=> invNotesStatus.textContent = "", 1400);
+    });
+
+    renderInv();
+
+    // ---------- TASKS (localStorage) ----------
+    const TASK_KEY = "aq_tasks_v1";
+    const PROJ_NOTES_KEY = "aq_proj_notes_v1";
+
+    const taskText = document.getElementById("taskText");
+    const taskDue = document.getElementById("taskDue");
+    const taskAdd = document.getElementById("taskAdd");
+    const taskClear = document.getElementById("taskClear");
+    const taskList = document.getElementById("taskList");
+
+    const projNotes = document.getElementById("projNotes");
+    const projSaveNotes = document.getElementById("projSaveNotes");
+    const projNotesStatus = document.getElementById("projNotesStatus");
+
+    let tasks = loadJSON(TASK_KEY, []);
+    projNotes.value = localStorage.getItem(PROJ_NOTES_KEY) || "";
+
+    function renderTasks(){
+      taskList.innerHTML = "";
+      if(tasks.length === 0){
+        taskList.innerHTML = `<div class="item"><div><strong>Noch keine Aufgaben</strong><small>Füge oben eine Aufgabe hinzu.</small></div></div>`;
+        return;
+      }
+
+      // sort: open first, then due date
+      const sorted = [...tasks].sort((a,b) => {
+        if(a.done !== b.done) return a.done ? 1 : -1;
+        return (a.due || "9999-99-99").localeCompare(b.due || "9999-99-99");
+      });
+
+      sorted.forEach((t) => {
+        const idx = tasks.findIndex(x => x.id === t.id);
+        const el = document.createElement("div");
+        el.className = "item";
+        el.innerHTML = `
+          <div>
+            <strong style="text-decoration:${t.done ? "line-through" : "none"}; opacity:${t.done ? ".7" : "1"};">
+              ${escapeHTML(t.text)}
+            </strong>
+            <small>${t.due ? ("Fällig: " + t.due) : "Kein Datum"}</small>
+          </div>
+          <div class="itemActions">
+            <button class="miniBtn" data-act="toggle">${t.done ? "Undo" : "Erledigt"}</button>
+            <button class="miniBtn" data-act="del">Löschen</button>
+          </div>
+        `;
+        el.querySelector('[data-act="toggle"]').addEventListener("click", () => {
+          tasks[idx].done = !tasks[idx].done;
+          saveJSON(TASK_KEY, tasks);
+          renderTasks();
+        });
+        el.querySelector('[data-act="del"]').addEventListener("click", () => {
+          tasks.splice(idx, 1);
+          saveJSON(TASK_KEY, tasks);
+          renderTasks();
+        });
+        taskList.appendChild(el);
+      });
+    }
+
+    taskAdd.addEventListener("click", () => {
+      const text = (taskText.value || "").trim();
+      if(!text) return;
+
+      tasks.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(),
+        text,
+        due: taskDue.value || "",
+        done: false
+      });
+      saveJSON(TASK_KEY, tasks);
+
+      taskText.value = "";
+      taskDue.value = "";
+      renderTasks();
+    });
+
+    taskClear.addEventListener("click", () => {
+      tasks = [];
+      saveJSON(TASK_KEY, tasks);
+      renderTasks();
+    });
+
+    projSaveNotes.addEventListener("click", () => {
+      localStorage.setItem(PROJ_NOTES_KEY, projNotes.value || "");
+      projNotesStatus.textContent = "Gespeichert ✓";
+      setTimeout(()=> projNotesStatus.textContent = "", 1400);
+    });
+
+    renderTasks();
+
+    // ---------- Helpers ----------
+    function saveJSON(key, value){
+      localStorage.setItem(key, JSON.stringify(value));
+    }
+    function loadJSON(key, fallback){
+      try{
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      }catch(e){
+        return fallback;
+      }
+    }
+    function escapeHTML(str){
+      return String(str)
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+  </script>
+</body>
+</html>
